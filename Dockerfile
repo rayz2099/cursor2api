@@ -1,21 +1,23 @@
 FROM oven/bun:1
 
+# why: AgentService/Run 走 Python h2 BiDi bridge; 不再安装 cursor-agent CLI
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends curl ca-certificates bash \
-  && curl -fsSL https://cursor.com/install | bash \
+  && apt-get install -y --no-install-recommends ca-certificates python3 python3-pip \
+  && pip3 install --break-system-packages --no-cache-dir h2 \
   && rm -rf /var/lib/apt/lists/*
 
-ENV PATH="/root/.local/bin:${PATH}" \
-    HOST=0.0.0.0 \
+ENV HOST=0.0.0.0 \
     PORT=3010 \
-    WORKSPACE=/tmp \
     DEFAULT_MODEL=cursor-grok-4.6-high \
-    AGENT_MODE=ask
+    CURSOR_CLIENT_VERSION=2026.08.11-e8db854 \
+    PYTHON_BIN=python3 \
+    XDG_CONFIG_HOME=/local/xdg-config
 
 WORKDIR /app
-COPY package.json tsconfig.json ./
+COPY package.json bun.lock tsconfig.json ./
 COPY src ./src
-RUN bun install
+COPY scripts ./scripts
+RUN bun install --production
 
 EXPOSE 3010
 CMD ["bun", "run", "src/index.ts"]

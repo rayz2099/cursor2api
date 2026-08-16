@@ -1,0 +1,181 @@
+syntax = "proto3";
+
+// Based on TASK-26-tool-schemas.md and TASK-110-tool-enum-mapping.md
+
+message AvailableModelsResponse { 
+  message AvailableModel {
+    string name = 1;
+    bool defaultOn = 2;
+    optional bool isLongContextOnly = 3;
+    optional bool isChatOnly = 4;
+  }
+  repeated AvailableModel models = 2;
+  repeated string modelNames = 1;
+}
+
+// ClientSideToolV2 enum - see TASK-110-tool-enum-mapping.md
+enum ClientSideToolV2 {
+  CLIENT_SIDE_TOOL_V2_UNSPECIFIED = 0;
+  CLIENT_SIDE_TOOL_V2_READ_SEMSEARCH_FILES = 1;
+  CLIENT_SIDE_TOOL_V2_RIPGREP_SEARCH = 3;
+  CLIENT_SIDE_TOOL_V2_READ_FILE = 5;
+  CLIENT_SIDE_TOOL_V2_LIST_DIR = 6;
+  CLIENT_SIDE_TOOL_V2_EDIT_FILE = 7;
+  CLIENT_SIDE_TOOL_V2_FILE_SEARCH = 8;
+  CLIENT_SIDE_TOOL_V2_SEMANTIC_SEARCH_FULL = 9;
+  CLIENT_SIDE_TOOL_V2_DELETE_FILE = 11;
+  CLIENT_SIDE_TOOL_V2_REAPPLY = 12;
+  CLIENT_SIDE_TOOL_V2_RUN_TERMINAL_COMMAND_V2 = 15;
+  CLIENT_SIDE_TOOL_V2_FETCH_RULES = 16;
+  CLIENT_SIDE_TOOL_V2_WEB_SEARCH = 18;
+  CLIENT_SIDE_TOOL_V2_MCP = 19;
+  CLIENT_SIDE_TOOL_V2_SEARCH_SYMBOLS = 23;
+  CLIENT_SIDE_TOOL_V2_GO_TO_DEFINITION = 31;
+  CLIENT_SIDE_TOOL_V2_GLOB_FILE_SEARCH = 42;
+}
+
+// Tool call from server - see TASK-26-tool-schemas.md ClientSideToolV2Call
+message ClientSideToolV2Call {
+  ClientSideToolV2 tool = 1;
+  string tool_call_id = 3;
+  string name = 9;
+  string raw_args = 10;
+  // params oneof fields omitted for simplicity - use raw_args JSON
+}
+
+// Tool result sent back to server - see TASK-26-tool-schemas.md ClientSideToolV2Result
+message ClientSideToolV2Result {
+  ClientSideToolV2 tool = 1;
+  string tool_call_id = 35;
+  // result oneof - we'll encode specific results inline
+}
+
+message MessageSummary {
+  string content = 1;
+  string summaryId1 = 2; 
+  string summaryId2 = 3; // uuid, equal to summaryId1
+  string previousSummaryId = 4; 
+}
+
+message MessageThinking {
+  string content = 1;
+}
+message StreamUnifiedChatWithToolsRequest {
+  message Request {
+    message Message {
+      message Image {
+        message Metadata {
+          int32 width = 1;
+          int32 height = 2;
+        }
+        bytes data = 1;
+        Metadata metadata = 2;
+      }
+      string content = 1;
+      int32 role = 2;
+      Image image = 10;
+      string messageId = 13;
+      string unknown29 = 29; // 1, only for user message
+      string summaryId = 32;
+      MessageSummary summary = 39;
+      MessageThinking thinking = 45;
+      int32 chatModeEnum = 47; // 1 for ask, 2 for agent, 3 for edit
+    }
+    message Instruction {
+      string instruction = 1;
+    }
+    message Model {
+      string name = 1;
+      bytes empty = 4;
+    }
+    message CursorSetting {
+      message Unknown6 {
+        bytes unknown1 = 1;
+        bytes unknown2 = 2;
+      }
+      string name = 1;
+      bytes unknown3 = 3;
+      Unknown6 unknown6 = 6;
+      int32 unknown8 = 8;
+      int32 unknown9 = 9;
+    }
+    message Metadata {
+      string os = 1; // win32
+      string arch = 2; // x64
+      string version = 3; // 10.0.22631
+      string path = 4; // C:\Program Files\PowerShell\7\pwsh.exe
+      string timestamp = 5; // 2025-03-03T13:10:08.590Z
+    }
+    message MessageId {
+      string messageId = 1;
+      string summaryId = 2;
+      int32 role = 3;
+    }
+
+    repeated Message messages = 1;
+    int32 unknown2 = 2; // 1
+    Instruction instruction = 3;
+    int32 unknown4 = 4; // 1
+    Model model = 5;
+    repeated string wikiTool = 7; // one url one item
+    string webTool = 8; // "full search"
+    int32 unknown13 = 13;
+    CursorSetting cursorSetting = 15;
+    int32 unknown19 = 19; // 1
+    int32 unknown22 = 22; // 1
+    string conversationId = 23; // uuid
+    Metadata metadata = 26;
+    bool isAgentic = 27; // true for agent mode - see TASK-7-protobuf-schemas.md
+    repeated ClientSideToolV2 supportedTools = 29; // Agent mode tools - see TASK-7
+    repeated MessageId messageIds = 30;
+    int32 largeContext = 35; // 1
+    int32 unknown38 = 38; // 0
+  }
+  
+  Request request = 1;
+}
+
+// StreamUnifiedChatResponse - see TASK-7-protobuf-schemas.md
+// Main response message from StreamUnifiedChatWithTools
+message StreamUnifiedChatWithToolsResponse {
+  // Main text content - field 1 (used in Agent mode)
+  string text = 1;
+  
+  // Server bubble ID
+  string server_bubble_id = 22;
+  
+  // Field 2: nested message containing content (Ask mode uses this)
+  // Wire format observed: sub-field 1 = content string, sub-field 25 = thinking
+  message ResponseMessage {
+    string content = 1;
+    string message_id = 2;
+    MessageThinking thinking = 25;
+  }
+  ResponseMessage message = 2;
+  
+  int32 debugging_only_token_count = 3;
+  
+  // Thinking/reasoning - field 25 (top-level, used in Agent mode)
+  message Thinking {
+    string content = 1;
+  }
+  Thinking thinking = 25;
+  
+  // Tool calls - see TASK-26-tool-schemas.md
+  // tool_call_v2 at field 36
+  message ToolCallV2 {
+    ClientSideToolV2 tool = 1;
+    string tool_call_id = 3;
+    string name = 9;
+    string raw_args = 10;
+  }
+  ToolCallV2 tool_call_v2 = 36;
+  
+  // Legacy tool call at field 13
+  message ToolCallV1 {
+    string tool_call_id = 1;
+    string name = 2;
+    string arguments = 3;
+  }
+  ToolCallV1 tool_call = 13;
+}

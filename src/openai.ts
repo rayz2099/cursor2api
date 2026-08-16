@@ -1,6 +1,6 @@
 import type { AgentRes, ChatMsg, Usage } from "./types"
 
-/** OpenAI 客户端常把 content 做成多段 text block, 这里压成单字符串给 CLI. */
+/** OpenAI 客户端常把 content 做成多段 text block, 这里压成单字符串. */
 export function msgText(content: unknown): string {
   if (typeof content === "string") return content
   if (!Array.isArray(content)) return ""
@@ -18,20 +18,6 @@ export function msgText(content: unknown): string {
     }
   }
   return parts.join("\n")
-}
-
-/** 把完整 messages 拼进一次 --print, 避免依赖 CLI session resume. */
-export function buildPrompt(messages: ChatMsg[]): string {
-  const parts: string[] = []
-  for (const msg of messages) {
-    const text = msgText(msg.content)
-    if (!text) continue
-    parts.push(`${msg.role}: ${text}`)
-  }
-  if (parts.length === 0) {
-    throw new Error("messages is required")
-  }
-  return parts.join("\n\n")
 }
 
 export function mapUsage(raw?: Record<string, unknown>): Usage | undefined {
@@ -102,3 +88,6 @@ export function chunkBody(
 export function errBody(message: string, type = "invalid_request_error") {
   return { error: { message, type, param: null, code: null } }
 }
+
+// keep ChatMsg import used by callers via re-export shape
+export type { ChatMsg }

@@ -22,20 +22,6 @@ export type Usage = {
   total_tokens: number
 }
 
-export type AgentEvt = {
-  type?: string
-  subtype?: string
-  result?: string
-  is_error?: boolean
-  session_id?: string
-  text?: string
-  usage?: Record<string, unknown>
-  message?: {
-    role?: string
-    content?: Array<{ type?: string; text?: string }>
-  }
-}
-
 export type AgentRes = {
   text: string
   sessionId: string

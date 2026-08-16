@@ -1,12 +1,19 @@
 {
   "name": "cursor2api",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "start": "bun run src/index.ts",
     "dev": "bun --watch src/index.ts"
   },
+  "dependencies": {
+    "protobufjs": "^8.7.2",
+    "undici": "^8.10.0",
+    "uuid": "^14.0.1"
+  },
   "devDependencies": {
-    "@types/bun": "latest"
+    "@types/bun": "latest",
+    "@types/uuid": "^11.0.0",
+    "protobufjs-cli": "^2.6.2"
   }
 }
