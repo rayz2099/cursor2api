@@ -290,6 +290,25 @@ class H2Conn:
             self.writer.close()
 
 
+def format_connect_error(err: dict) -> str:
+    """把 Connect trailer 里的 ErrorDetails.debug.details.detail 提成可读句."""
+    code = err.get("code") or "error"
+    detail = ""
+    for item in err.get("details") or []:
+        if not isinstance(item, dict):
+            continue
+        dbg = item.get("debug") or {}
+        if not isinstance(dbg, dict):
+            continue
+        nested = dbg.get("details") or {}
+        if isinstance(nested, dict):
+            detail = nested.get("detail") or nested.get("title") or ""
+            err_name = dbg.get("error") or ""
+            if detail:
+                return f"{code}: {err_name}: {detail}" if err_name else f"{code}: {detail}"
+    return f"{code}: {err.get('message') or 'Error'}"
+
+
 async def run_once(req: dict) -> None:
     token = req["token"]
     prompt = req["prompt"]
@@ -320,12 +339,7 @@ async def run_once(req: dict) -> None:
                 if mtype == "trailer":
                     err = mdata.get("error") if isinstance(mdata, dict) else None
                     if err:
-                        emit(
-                            {
-                                "type": "error",
-                                "message": f"{err.get('code')}: {err.get('message')}",
-                            }
-                        )
+                        emit({"type": "error", "message": format_connect_error(err)})
                         return
                     continue
                 info = parse_server_msg(mdata)
