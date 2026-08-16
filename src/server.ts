@@ -104,9 +104,30 @@ export class ApiServer {
     const { readable, writable } = new TransformStream<Uint8Array>()
     const writer = writable.getWriter()
     const enc = new TextEncoder()
+    // why: 客户端断开后 writable 已 error, 再 write/close 会 TypeError 二次打崩进程
+    let dead = false
+
+    const writeRaw = async (bytes: Uint8Array) => {
+      if (dead) return
+      try {
+        await writer.write(bytes)
+      } catch {
+        dead = true
+      }
+    }
 
     const write = async (payload: unknown) => {
-      await writer.write(enc.encode(`data: ${JSON.stringify(payload)}\n\n`))
+      await writeRaw(enc.encode(`data: ${JSON.stringify(payload)}\n\n`))
+    }
+
+    const closeWriter = async () => {
+      if (dead) return
+      dead = true
+      try {
+        await writer.close()
+      } catch {
+        // already closed / errored
+      }
     }
 
     void (async () => {
@@ -115,12 +136,12 @@ export class ApiServer {
           void write(chunkBody(id, model, delta, false))
         })
         await write(chunkBody(id, model, "", true))
-        await writer.write(enc.encode("data: [DONE]\n\n"))
+        await writeRaw(enc.encode("data: [DONE]\n\n"))
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err)
         await write(errBody(msg, "api_error"))
       } finally {
-        await writer.close()
+        await closeWriter()
       }
     })()
 
