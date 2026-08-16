@@ -1,0 +1,16 @@
+services:
+  cursor2api:
+    build: .
+    ports:
+      - "3010:3010"
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "3010"
+      AUTH_KEY: ""
+      DEFAULT_MODEL: cursor-grok-4.6-high
+      AGENT_MODE: ask
+      WORKSPACE: /tmp
+    volumes:
+      - ${HOME}/.config/cursor:/root/.config/cursor:ro
+      - ${HOME}/.cursor:/root/.cursor:ro
+    restart: unless-stopped
